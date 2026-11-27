@@ -1237,6 +1237,10 @@ internal static class SettingsMigrations
                     changed |= AddLikeNewLibrary(presets, id);
             changed |= LearnExtensions(profiles, out _, ["nex", "nxs", "nexus", "fasta", "fa", "fas", "fna", "faa", "phy", "phylip"]);
         }
+        // v105: Mind maps (XMind .xmind, FreeMind .mm; #1004, #1543) learn the text donut; custom claims stay put. (Schema 105 may be
+        //       renumbered if another change takes it first.)
+        if (from < 105)
+            changed |= LearnExtensions(profiles, out _, ["xmind", "mm"]);
         return changed;
     }
 

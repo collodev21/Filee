@@ -12,7 +12,7 @@ Filee chooses engines automatically. Settings → *Engines* shows their status, 
 | PDFsharp | built in (library) | images → PDF (CMYK pictures stay CMYK), merge, split, page ranges, page organising, lossless rotate and crop-box edits, pages per sheet (N-up), spreadsheet print-studio assembly, **compression** (smaller PDFs, see below), PDFs without their metadata |
 | PDFium | built in (library) | PDF → images (multi-page TIFF/GIF supported); CMYK pages → CMYK JPG/TIFF through Ghostscript when it is installed |
 | Unhwp | built in (library) | HWP/HWPX → TXT, Markdown, HTML (pictures in a `<name>_files` folder next to the Markdown, embedded in the HTML) |
-| Text & Markdown (Markdig) | built in (library) | **Markdown → HTML, TXT**; **TXT, LOG, CXLOG, PY, PAC, BAT, CMD, COMMAND, LUA, CSS, PS1, SQL, AHK, INI, RSC, C, H, CPP, CC, CXX, HPP, HH, HXX, CS, DART, HQL, DBML, JAVA, INO, PDE, JSP → UTF-8 TXT**, preserving source text without running scripts (and → PDF / DOCX through the HWPX writer, rhwp or LibreOffice) |
+| Text & Markdown (Markdig) | built in (library) | **Markdown → HTML, TXT**; **TXT, LOG, CXLOG, PY, PAC, BAT, CMD, COMMAND, LUA, CSS, PS1, SQL, AHK, INI, RSC, C, H, CPP, CC, CXX, HPP, HH, HXX, CS, DART, HQL, DBML, JAVA, INO, PDE, JSP → UTF-8 TXT**, preserving source text without running scripts (and → PDF / DOCX through the HWPX writer, rhwp or LibreOffice); **XMind (`.xmind`) and FreeMind / Freeplane (`.mm`) mind maps → Markdown** as an outline (read only; → HTML, TXT, DOCX, PDF, … from there) |
 | Spreadsheets (ExcelDataReader for XLS) | built in (library) | **XLSX, XLS, ODS, CSV, TSV → XLSX, ODS, CSV, TSV** (one CSV / TSV per sheet) |
 | Office Open XML | built in | **DOCM / DOTX / DOTM ↔ DOCX, XLSM / XLTX ↔ XLSX, PPTM / POTX / POTM / PPSX ↔ PPTX** (macros removed for macro-free types) |
 | Fonts | built in | **TTF, OTF, WOFF, WOFF2, EOT ↔ each other**; **FON (NE monochrome FNT v2/v3, supported single-byte charsets) → TTF, OTF, WOFF, WOFF2, EOT only**; CFF (PostScript) outlines become TrueType for TTF and EOT |
@@ -1173,6 +1173,32 @@ placed the slides' objects on pages and lost the slides, titles and lists.
 - Right-to-left and other scripts are written as they are; Markdown has no direction of its own.
 
 Not converted: charts, SmartArt, equations, animations, hidden slides, and footer / date / slide-number placeholders.
+
+## Mind maps (XMind, FreeMind, Freeplane)
+
+`Text/MindMap.cs` (inside `Text/MarkdownConverter.cs`, engine id `markdown`, #1004, #1543) reads a mind map as an
+outline and writes it as Markdown. A map is a tree of topics, so it reads as a list; Filee does not lay a map out or
+draw it. From Markdown the usual routes go on to HTML, TXT, DOCX, PDF and the rest. Mind maps are read only: Filee
+writes no `.xmind` or `.mm`.
+
+- **XMind** (`.xmind`) is a ZIP. Filee reads `content.json` (XMind 8 "Zen" and later) or, when there is none,
+  `content.xml` (older versions). One heading per map; with several sheets each gets its own heading and its root
+  topic goes one level down. Notes are read from plain text (`notes.plain.content`) or Quill Delta (`notes.ops.ops`)
+  in JSON, and `<plain>` or `<html>` in XML. Password-protected packages (`encryption-data` in `META-INF/manifest.xml`)
+  are refused with a message.
+- **FreeMind and Freeplane** (`.mm`) is one XML file (including legacy codepage XML declarations). A node's text is
+  its `TEXT` attribute, or the HTML of a node with formatted text (`<richcontent TYPE="NODE">`). Notes come from
+  `<richcontent TYPE="DETAILS">`, `<richcontent TYPE="NOTE">` and the older FreeMind 0.8 `NodeNote.properties` hook.
+- The root topic is the heading, every other topic a bullet nested under its parent, in the file's order. XMind's
+  callouts and floating (detached) topics follow the attached ones.
+- A topic's note is a quotation under it. A web or mail link (`http`, `https`, `mailto`) is a Markdown link; other
+  addresses are left out. Text Markdown would read as formatting, a heading, a quotation or a list is escaped.
+- Left out: layout, colours, fonts, icons and markers, images, labels, relationships, boundaries and summaries.
+- Output is UTF-8 without BOM, written to a temp file beside the output and moved into place so a failure never
+  touches an existing file.
+- Limits: a part of 64 MB or more, more than 200 000 topics or more than 200 levels of nesting is refused with a
+  message, and a damaged file, a ZIP without a map or an XML file with a DTD fails with a message and leaves no
+  output. The XML reader never loads a DTD or an external entity.
 
 ## Office Open XML variants
 

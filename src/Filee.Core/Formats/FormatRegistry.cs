@@ -195,6 +195,9 @@ public static class FormatRegistry
         new("textile", "Textile", FormatCategory.Text, ["textile"]),
         new("man", "Man page", FormatCategory.Text, ["man"]),
         new("opml", "OPML", FormatCategory.Text, ["opml"]),
+        // Mind maps, read as an outline (Markdown); Filee does not draw or write them (issues #1004, #1543).
+        new("xmind", "XMind", FormatCategory.Text, ["xmind"], Writable: false),
+        new("mm", "FreeMind", FormatCategory.Text, ["mm"], Writable: false),
 
         // Structured data. CSV stays a spreadsheet (its donut and routes); the data engine adds CSV ↔ JSON / YAML /
         // TOML / XML edges. ".xml" means a data document here: XML-based formats Filee converts have their own

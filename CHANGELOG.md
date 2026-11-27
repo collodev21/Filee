@@ -70,6 +70,8 @@ ko: 생물정보학 서열 정렬 형식(NEXUS, FASTA, PHYLIP)을 서로 변환�
 en: NEXUS, FASTA and PHYLIP sequence alignments convert between each other
 ko: 16비트 정수·부동소수점 GeoTIFF 래스터를 PNG, JPG 같은 그림으로 변환하면 값 범위에 맞춰 선명하게 나와요
 en: 16-bit and floating-point GeoTIFF rasters convert to pictures stretched across their data range
+ko: XMind(.xmind)와 FreeMind·Freeplane(.mm) 마인드맵을 읽어 Markdown 개요로 바꿀 수 있어요. 거기서 HTML, TXT, PDF, DOCX 등으로도 이어져요
+en: XMind (.xmind) and FreeMind / Freeplane (.mm) mind maps read as a Markdown outline, and from there reach HTML, TXT, PDF, DOCX and more
 -->
 
 - **PDF/A with highlights and notes that carry no appearance** (#1566). Some editors save markup (highlights,
@@ -312,6 +314,13 @@ en: 16-bit and floating-point GeoTIFF rasters convert to pictures stretched acro
   horizontal or floating-point predictors) are now read directly and stretched linearly per band to grayscale (1–2
   bands) or RGB (3+ bands), with `GDAL_NODATA` and NaN cells drawn black instead of coming out nearly black or clipped
   white. Ordinary 8-bit TIFFs and non-GeoTIFFs stay on ImageMagick unchanged.
+
+- **XMind (`.xmind`) and FreeMind / Freeplane (`.mm`) mind maps read as a Markdown outline** (#1004, #1543). Both XMind
+  formats (`content.json` and the older `content.xml`) and FreeMind / Freeplane XML maps become a nested Markdown list
+  with headings, web/mail links and notes (including XMind callouts, detached topics and Quill Delta notes, and
+  Freeplane rich text, details and FreeMind 0.8 notes). From Markdown the usual routes go on to HTML, TXT, DOCX, PDF
+  and the rest. Filee reads them as an outline and does not draw or write mind maps; layout, colours, icons, images,
+  relationships and summaries are left out.
 
 ## 2.5.0
 

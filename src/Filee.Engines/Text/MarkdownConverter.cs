@@ -1,4 +1,5 @@
-// Markdown → HTML/TXT and plain-text aliases → TXT, in-process without executing source scripts.
+// Markdown → HTML/TXT, plain-text aliases → TXT, and mind maps (XMind, FreeMind / Freeplane) → Markdown outline,
+// in-process without executing source scripts.
 // Markdown rendering uses Markdig (BSD-2-Clause) and works without any optional engine.
 // The HTML also serves as an intermediate step (Markdown → HTML → PDF / DOCX through LibreOffice), so local images
 // get absolute file URIs whenever the page is written away from the Markdown file.
@@ -15,7 +16,7 @@ using Markdig.Syntax.Inlines;
 
 namespace Filee.Engines.Text;
 
-/// <summary>Markdown to HTML/TXT and plain text to UTF-8 TXT without external programs.</summary>
+/// <summary>Markdown to HTML/TXT, plain text to UTF-8 TXT, and mind maps to Markdown without external programs.</summary>
 public sealed class MarkdownConverter : IConverter
 {
     public string Id => "markdown";
@@ -23,12 +24,41 @@ public sealed class MarkdownConverter : IConverter
     public int MaxParallelism => 0;
 
     // Cheaper than Pandoc's Markdown edges, so the built-in path wins for HTML and TXT.
-    public IReadOnlyList<ConversionEdge> Edges { get; } = [new("md", "html", 4), new("md", "txt", 5), new("txt", "txt", 4)];
+    public IReadOnlyList<ConversionEdge> Edges { get; } =
+    [
+        new("md", "html", 4),
+        new("md", "txt", 5),
+        new("txt", "txt", 4),
+        new("xmind", "md"),
+        new("mm", "md"),
+    ];
 
     public EngineStatus GetStatus() => EngineStatus.Available(version: EngineVersions.Library("Markdig", typeof(Markdown)));
 
+    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
+
     public async Task<IReadOnlyList<string>> ConvertAsync(ConversionStep step, IProgress<double>? progress, CancellationToken cancellationToken)
     {
+        if (step.From is "xmind" or "mm")
+        {
+            return await Task.Run<IReadOnlyList<string>>(() =>
+            {
+                progress?.Report(0.1);
+                var maps = step.From == "xmind"
+                    ? MindMap.ReadXMind(step.InputPath, cancellationToken)
+                    : MindMap.ReadFreeMind(step.InputPath, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(0.6);
+                // Built before a path is taken, so a file with no map leaves no empty output behind.
+                var rendered = MindMap.ToMarkdown(maps, cancellationToken);
+                if (step.Output.Allocate("md") is not { } mdPath)
+                    return [];
+                WriteAtomically(mdPath, rendered, cancellationToken);
+                progress?.Report(1);
+                return [mdPath];
+            }, cancellationToken);
+        }
+
         var markdown = HwpxConverter.DecodeText(await File.ReadAllBytesAsync(step.InputPath, cancellationToken));
         progress?.Report(0.3);
         var output = step.Output.Allocate(step.To);
@@ -44,6 +74,22 @@ public sealed class MarkdownConverter : IConverter
         await File.WriteAllTextAsync(output, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: step.To == "txt"), cancellationToken);
         progress?.Report(1);
         return [output];
+    }
+
+    private static void WriteAtomically(string outputPath, string text, CancellationToken cancellationToken)
+    {
+        var temp = outputPath + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, text, Utf8NoBom);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temp, outputPath, overwrite: true);
+        }
+        catch
+        {
+            try { File.Delete(temp); } catch (IOException) { }
+            throw;
+        }
     }
 
     /// <summary>A complete HTML page for the Markdown file at <paramref name="inputPath"/>, written to <paramref name="outputPath"/>.</summary>
